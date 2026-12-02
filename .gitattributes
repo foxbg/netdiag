@@ -17,3 +17,8 @@
 *.md text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+
+# Exclude dotfiles and dot-folders from GitHub Release source archives (git archive)
+.* export-ignore
+.github export-ignore
+
