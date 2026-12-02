@@ -1,0 +1,28 @@
+# netdiag.conf.example - Configuration template for netdiag.sh and netdiag.ps1
+#
+# Copy this file to ./netdiag.conf (loaded automatically if present) or pass
+# a custom path via:  --config /path/to/netdiag.conf
+#
+# Format rules:
+#   - Flat KEY=VALUE pairs (unquoted values)
+#   - Lines starting with '#' and blank lines are ignored
+#   - Precedence: CLI Flags > Config File > Built-in Defaults
+
+# Comma-separated external IPs for Stage 3 L3/L4 reachability (ICMP + TCP 443/53 fallback)
+TARGET_IPS=1.1.1.1,9.9.9.9
+
+# Comma-separated upstream DNS servers for Stage 4 direct DNS comparison
+DNS_SERVERS=1.1.1.1,8.8.8.8
+
+# Target HTTPS endpoint for Stage 4 hostname extraction and Stage 5 L7/TLS/proxy checks
+TEST_URL=https://example.com
+
+# Plaintext HTTP canary URL for Stage 5 captive portal redirect/interception detection
+CAPTIVE_URL=http://captive.apple.com/hotspot-detect.html
+
+# Per-probe timeout in seconds (positive integer)
+PROBE_TIMEOUT=3
+
+# Redact proxy credentials (scheme://user:pass@host) and Wi-Fi SSIDs in output/reports
+# 1 = Redaction ON (default), 0 = Redaction OFF (same as --no-redact)
+REDACT_SECRETS=1

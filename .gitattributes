@@ -1,0 +1,19 @@
+# Enforce consistent line endings across Linux, macOS, and Windows
+* text=auto eol=lf
+
+# POSIX shell scripts MUST use LF (CRLF breaks #!/bin/sh on Linux/macOS)
+*.sh text eol=lf
+
+# Windows batch launchers MUST use CRLF for cmd.exe reliability
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# PowerShell scripts (CRLF is safest on Windows PowerShell 5.1)
+*.ps1 text eol=crlf
+
+# Config templates and docs use LF
+*.conf text eol=lf
+*.example text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

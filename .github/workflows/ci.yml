@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (POSIX sh + ShellCheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify POSIX sh syntax (sh & dash)
+        run: |
+          sh -n netdiag.sh
+          dash -n netdiag.sh
+
+      - name: Lint with ShellCheck (strict POSIX sh)
+        run: shellcheck -s sh netdiag.sh
+
+      - name: Verify CLI contract & exit code 64 handling
+        run: |
+          ./netdiag.sh --help >/dev/null
+          rc=0; ./netdiag.sh --config /nonexistent/netdiag.conf >/dev/null 2>&1 || rc=$?
+          test "$rc" -eq 64
+          rc=0; ./netdiag.sh --timeout 0 >/dev/null 2>&1 || rc=$?
+          test "$rc" -eq 64
+          rc=0; ./netdiag.sh --unknown-flag >/dev/null 2>&1 || rc=$?
+          test "$rc" -eq 64
+
+      - name: Smoke test and report verification
+        run: |
+          rc=0
+          ./netdiag.sh --timeout 2 --out /tmp/netdiag_linux.txt || rc=$?
+          echo "Linux smoke exit code: $rc"
+          test "$rc" -le 4
+          grep -q '=== STAGE 0:' /tmp/netdiag_linux.txt
+          grep -q '=== STAGE 1:' /tmp/netdiag_linux.txt
+
+          # Verify L7 failure exit code 4 when WAN is reachable
+          if [ "$rc" -eq 0 ]; then
+            rc4=0
+            ./netdiag.sh --quiet --timeout 2 --url http://127.0.0.1:1 --out /tmp/netdiag_l7.txt || rc4=$?
+            test "$rc4" -eq 4
+            rc3=0
+            ./netdiag.sh --quiet --timeout 2 --dns 127.0.0.99 --out /tmp/netdiag_dns.txt || rc3=$?
+            test "$rc3" -eq 3
+          fi
+
+  macos:
+    name: macOS (POSIX sh + scutil/networksetup)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify POSIX sh syntax
+        run: sh -n netdiag.sh
+
+      - name: Verify CLI contract & exit code 64 handling
+        run: |
+          ./netdiag.sh --help >/dev/null
+          rc=0; ./netdiag.sh --config /nonexistent/netdiag.conf >/dev/null 2>&1 || rc=$?
+          test "$rc" -eq 64
+
+      - name: Smoke test on macOS
+        run: |
+          rc=0
+          ./netdiag.sh --timeout 2 --out /tmp/netdiag_macos.txt || rc=$?
+          echo "macOS smoke exit code: $rc"
+          test "$rc" -le 4
+          grep -q '=== STAGE 0:' /tmp/netdiag_macos.txt
+          grep -q '=== STAGE 1:' /tmp/netdiag_macos.txt
+
+  windows:
+    name: Windows (PowerShell 5.1 AST + netdiag.cmd)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate netdiag.ps1 syntax with Windows PowerShell 5.1 AST parser
+        shell: powershell
+        run: |
+          $tokens = $null
+          $errors = $null
+          $path = (Resolve-Path .\netdiag.ps1).Path
+          [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            exit 1
+          }
+          Write-Host "PowerShell 5.1 AST validation passed (0 errors)."
+
+      - name: Validate netdiag.cmd launcher structure
+        shell: powershell
+        run: |
+          $lines = Get-Content .\netdiag.cmd
+          if ($lines.Count -ne 3) {
+            Write-Error "Expected 3 lines in netdiag.cmd, found $($lines.Count)"
+            exit 1
+          }
+          if ($lines[1] -notmatch 'powershell\.exe -NoProfile -ExecutionPolicy Bypass') {
+            Write-Error "netdiag.cmd must invoke powershell.exe -NoProfile -ExecutionPolicy Bypass"
+            exit 1
+          }
+
+      - name: Verify CLI contract & smoke test via netdiag.cmd
+        shell: cmd
+        run: |
+          call netdiag.cmd --help >nul
+          if errorlevel 1 exit /b 1
+          call netdiag.cmd --config C:\nonexistent\netdiag.conf >nul 2>&1
+          if not "%ERRORLEVEL%"=="64" exit /b 1
+          call netdiag.cmd --timeout 0 >nul 2>&1
+          if not "%ERRORLEVEL%"=="64" exit /b 1
+          call netdiag.cmd --timeout 2 --out netdiag_ci_win.txt
+          set RC=%ERRORLEVEL%
+          echo Windows smoke exit code: %RC%
+          if %RC% GTR 4 exit /b 1
+          findstr /C:"=== STAGE 0:" netdiag_ci_win.txt >nul || exit /b 1
+          findstr /C:"=== STAGE 1:" netdiag_ci_win.txt >nul || exit /b 1

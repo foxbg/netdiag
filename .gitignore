@@ -1,0 +1,17 @@
+# Generated diagnostic reports
+netdiag_*.txt
+
+# Local user configuration (may contain custom internal IPs/URLs)
+netdiag.conf
+
+# OS metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor / IDE temporary files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
