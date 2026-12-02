@@ -117,10 +117,68 @@ Exit Codes:
 "@ | Write-Output
 }
 
+function Test-LaunchedByDoubleClick {
+    if ($script:Quiet) { return $false }
+    try {
+        if (-not [Environment]::UserInteractive) { return $false }
+        if ([Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return $false }
+    }
+    catch {
+        return $false
+    }
+
+    try {
+        $me = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $PID" -ErrorAction Stop
+        if ($null -eq $me -or $null -eq $me.ParentProcessId) { return $false }
+
+        $parent = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($me.ParentProcessId)" -ErrorAction Stop
+        if ($null -eq $parent -or $parent.Name -ine 'cmd.exe') { return $false }
+
+        $cmdLine = [string]$parent.CommandLine
+        # Interactive cmd.exe sessions have no /c; double-click launches cmd.exe /c ""...netdiag.cmd" "
+        if ($cmdLine -notmatch '(?i)(?:^|\s)/c\s') { return $false }
+
+        # ShellExecute double-double-quote pattern (Explorer, UAC Run-as-Admin, 3rd-party file managers)
+        if ($cmdLine -match '(?i)/c\s+""[^"]*\.(?:cmd|bat)"') {
+            return $true
+        }
+
+        if ($null -ne $parent.ParentProcessId) {
+            $grandParent = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($parent.ParentProcessId)" -ErrorAction SilentlyContinue
+            if ($null -ne $grandParent -and $grandParent.Name -ieq 'explorer.exe') {
+                return $true
+            }
+        }
+    }
+    catch {
+        return $false
+    }
+    return $false
+}
+
+function Wait-IfDoubleClicked {
+    if (-not (Test-LaunchedByDoubleClick)) { return }
+    [Console]::Out.WriteLine('')
+    [Console]::Out.Write('Press any key to close this window...')
+    try {
+        [void][Console]::ReadKey($true)
+        [Console]::Out.WriteLine('')
+    }
+    catch {
+        try {
+            [Console]::Out.WriteLine('')
+            [Console]::Out.Write('Press Enter to close this window...')
+            [void][Console]::ReadLine()
+        }
+        catch {}
+    }
+}
+
 function Write-UsageError {
     param([string]$Message)
     [Console]::Error.WriteLine("Error: $Message")
     [Console]::Error.WriteLine('Run "netdiag.cmd --help" for usage.')
+    Wait-IfDoubleClicked
     exit 64
 }
 
@@ -1450,6 +1508,8 @@ function Write-FinalReport {
     catch {
         [Console]::Error.WriteLine("Warning: Could not write report file to $($script:OutPath): $($_.Exception.Message)")
     }
+
+    Wait-IfDoubleClicked
 }
 
 # ---------------------------------------------------------------------------

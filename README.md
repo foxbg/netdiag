@@ -22,7 +22,7 @@ chmod +x netdiag.sh
 ```
 
 ### Windows (Double-Click or `cmd.exe`)
-Double-click `netdiag.cmd`, or run from `cmd.exe`:
+Double-click `netdiag.cmd` (the window automatically stays open until you press a key so you can read the summary), or run from `cmd.exe` (exits immediately with no pause):
 ```bat
 netdiag.cmd
 netdiag.cmd --timeout 5 --out C:\Temp\report.txt
