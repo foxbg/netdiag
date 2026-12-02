@@ -93,6 +93,8 @@ RAW_SECTIONS_FILE=""
 # ---------------------------------------------------------------------------
 # Cleanup & Usage Helpers
 # ---------------------------------------------------------------------------
+# Invoked indirectly via trap
+# shellcheck disable=SC2329
 cleanup() {
     if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
         rm -rf "$TMP_DIR"
